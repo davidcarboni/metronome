@@ -32,6 +32,13 @@ const TimerScreen = () => {
   const pauseStartedAtRef = useRef<number | null>(null);
   const prevWorkElapsedSecRef = useRef(-1);
 
+  // Pre-warm audio players on mount so the first play() call is never dropped.
+  useEffect(() => {
+    tickPlayer.seekTo(0);
+    tockPlayer.seekTo(0);
+    singingBowlPlayer.seekTo(0);
+  }, [tickPlayer, tockPlayer, singingBowlPlayer]);
+
   isBreakRef.current = isBreak;
   durationRef.current = duration;
 
@@ -87,21 +94,24 @@ const TimerScreen = () => {
         if (workElapsed !== prevWorkElapsedSecRef.current) {
           prevWorkElapsedSecRef.current = workElapsed;
 
+          if (workElapsed === 0) {
+            tockPlayer.volume = 1.0;
+          }
+
           if (workElapsed === durationRef.current - 4) {
             singingBowlPlayer.seekTo(0);
             tockPlayer.volume = 0.3;
             singingBowlPlayer.play();
           }
 
-          if (workElapsed > 0) {
-            const secondInCycle = (workElapsed - 1) % 5;
-            if (secondInCycle < 2) {
-              tickPlayer.seekTo(0);
-              tickPlayer.play();
-            } else {
-              tockPlayer.seekTo(0);
-              tockPlayer.play();
-            }
+          // Cycle: tick on seconds 0,1 (timeLeft=duration, duration-1) then tock for 3, repeat.
+          const secondInCycle = workElapsed % 5;
+          if (secondInCycle < 2) {
+            tickPlayer.seekTo(0);
+            tickPlayer.play();
+          } else {
+            tockPlayer.seekTo(0);
+            tockPlayer.play();
           }
         }
       }
@@ -113,7 +123,7 @@ const TimerScreen = () => {
   }, [isActive, tickPlayer, tockPlayer, singingBowlPlayer]);
 
   useEffect(() => {
-    let interval: number | NodeJS.Timeout | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isBreak) {
       interval = setInterval(() => {
         setBreakTextColor((prev) => (prev === 'white' ? 'black' : 'white'));
